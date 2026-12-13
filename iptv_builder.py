@@ -2,13 +2,12 @@
 """
 IPTV Playlist Generator for iptv-org database.
 Fetches feed metadata and stream URLs, merges them, and generates
-All, HD, and SD M3U playlists filtered by language.
+a single M3U playlist filtered by channel IDs (or language).
 """
 
 from __future__ import annotations
 
 import argparse
-from contextlib import ExitStack
 from io import StringIO
 import logging
 from pathlib import Path
@@ -17,12 +16,49 @@ import sys
 import pandas as pd
 import requests
 
-# Default Configuration
+# ============================================================
+# CONFIGURATION — Edit these variables to customize your playlist
+# ============================================================
+
+# Language filter (ISO 639-3). Only used when CHANNEL_IDS is None.
+DEFAULT_LANG = "eng"          # English (was "fas" for Persian)
+
+# Output file name — single file only (no HD/SD split)
+DEFAULT_OUTPUT = "playlist.m3u"
+
+# Data sources
 DEFAULT_FEEDS_URL = "https://raw.githubusercontent.com/iptv-org/database/master/data/feeds.csv"
 DEFAULT_STREAMS_URL = "https://iptv-org.github.io/api/streams.json"
-DEFAULT_LANG = "eng"          # Persian (ISO 639-3 code)
-DEFAULT_OUTPUT = "playlist.m3u"
 REQUEST_TIMEOUT = 15          # seconds
+
+# Optional: Filter to ONLY these channel IDs (from your custom M3U file).
+# Set to None to use language filtering instead.
+CHANNEL_IDS: set[str] | None = {
+    "AlJazeera.qa@English",
+    "AsianFoodNetwork.sg@Vietnam",
+    "BBCEarth.uk@US",
+    "BBCFood.us@SD",
+    "BBCNews.uk@Africa",
+    "CGTN.cn@SD",
+    "CGTNDocumentary.cn@SD",
+    "CNA.sg@SD",
+    "CNAInternational.sg@SD",
+    "CNN.us@SD",
+    "CNNInternational.us@Europe",
+    "CNNInternational.us@NorthAmerica",
+    "CNNNews18.in@SD",
+    "CNNOriginals.us@SD",
+    "DW.de@English",
+    "EntertainmentTonight.us@SD",
+    "TastemadeTravel.us@SD",
+    "TheJamieOliverChannel.us@SD",
+    "TheGrahamNortonShow.uk@SD",
+}
+
+# Custom group title for all channels (set to None to use broadcast_area)
+GROUP_TITLE = "Personal"
+
+# ============================================================
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
 
@@ -41,27 +77,14 @@ def fetch_dataframe(url: str, file_type: str = "csv") -> pd.DataFrame:
         raise ValueError(f"Unsupported file type: {file_type}")
 
 
-def is_stream_hd(height: object, width: object, quality: str, url: str) -> bool:
-    """Determine whether a stream is HD (>= 720p) based on dimensions or tags."""
-    try:
-        h = float(height) if height != "" and height is not None else 0
-        w = float(width) if width != "" and width is not None else 0
-        if h >= 720 or w >= 1280:
-            return True
-    except (ValueError, TypeError):
-        pass
-
-    q_lower = quality.lower()
-    u_lower = url.lower()
-    return any(k in q_lower for k in ("hd", "1080", "720")) or any(k in u_lower for k in ("hd", "1080", "720"))
-
-
 def build_playlist(
     lang: str = DEFAULT_LANG,
     output_file: str = DEFAULT_OUTPUT,
     feeds_url: str = DEFAULT_FEEDS_URL,
     streams_url: str = DEFAULT_STREAMS_URL,
     include_offline: bool = False,
+    channel_ids: set[str] | None = CHANNEL_IDS,
+    group_title: str | None = GROUP_TITLE,
 ) -> None:
     logging.info("Starting playlist generation...")
 
@@ -73,23 +96,36 @@ def build_playlist(
         logging.error(f"Failed to retrieve feeds CSV: {e}")
         sys.exit(1)
 
-    if "languages" not in df_feeds.columns:
-        logging.error("Column 'languages' was not found in the feeds dataset.")
-        sys.exit(1)
-
-    # 2. Filter by Language (Supports multi-languages like 'eng;fas')
-    logging.info(f"Filtering feeds for language: '{lang}'...")
-    lang_pattern = rf"\b{re.escape(lang)}\b"
-    df_filtered = df_feeds[
-        df_feeds["languages"].astype(str).str.contains(lang_pattern, regex=True, na=False)
-    ].copy()
-
     # Ensure consistent channel key
-    if "channel" not in df_filtered.columns and "id" in df_filtered.columns:
-        df_filtered.rename(columns={"id": "channel"}, inplace=True)
+    if "channel" not in df_feeds.columns and "id" in df_feeds.columns:
+        df_feeds.rename(columns={"id": "channel"}, inplace=True)
+
+    # 2. Filter by Channel IDs (if provided) OR Language
+    if channel_ids:
+        logging.info(f"Filtering to {len(channel_ids)} specific channel ID(s)...")
+        df_filtered = df_feeds[df_feeds["channel"].astype(str).isin(channel_ids)].copy()
+
+        # Report any channel IDs that weren't found in the database
+        found = set(df_filtered["channel"].astype(str))
+        missing = channel_ids - found
+        if missing:
+            logging.warning(f"Channel IDs not found in feeds: {sorted(missing)}")
+
+        if df_filtered.empty:
+            logging.error("None of the specified channel IDs were found.")
+            return
+    else:
+        if "languages" not in df_feeds.columns:
+            logging.error("Column 'languages' was not found in the feeds dataset.")
+            sys.exit(1)
+        logging.info(f"Filtering feeds for language: '{lang}'...")
+        lang_pattern = rf"\b{re.escape(lang)}\b"
+        df_filtered = df_feeds[
+            df_feeds["languages"].astype(str).str.contains(lang_pattern, regex=True, na=False)
+        ].copy()
 
     if df_filtered.empty:
-        logging.warning(f"No channels found matching language code '{lang}'.")
+        logging.warning("No channels matched the filter criteria.")
         return
 
     logging.info(f"Found {len(df_filtered)} matching feed(s).")
@@ -122,27 +158,12 @@ def build_playlist(
 
     logging.info(f"Total matched streams: {len(merged)}")
 
-    # 5. Determine Output Paths (All, HD, SD)
-    base_path = Path(output_file)
-    path_all = base_path
-    path_hd = base_path.with_name(f"{base_path.stem}_hd{base_path.suffix}")
-    path_sd = base_path.with_name(f"{base_path.stem}_sd{base_path.suffix}")
+    # 5. Write Single M3U Playlist (no HD/SD split)
+    path = Path(output_file)
+    logging.info(f"Writing M3U playlist: {path}")
 
-    logging.info(f"Writing M3U playlists:\n - All: {path_all}\n - HD:  {path_hd}\n - SD:  {path_sd}")
-
-    # Use ExitStack to cleanly manage all 3 file streams simultaneously
-    with ExitStack() as stack:
-        f_all = stack.enter_context(path_all.open("w", encoding="utf-8"))
-        f_hd = stack.enter_context(path_hd.open("w", encoding="utf-8"))
-        f_sd = stack.enter_context(path_sd.open("w", encoding="utf-8"))
-
-        # Write M3U headers
-        f_all.write("#EXTM3U\n")
-        f_hd.write("#EXTM3U\n")
-        f_sd.write("#EXTM3U\n")
-
-        hd_count = 0
-        sd_count = 0
+    with path.open("w", encoding="utf-8") as f:
+        f.write("#EXTM3U\n")
 
         for row in merged.itertuples(index=False):
             url = str(getattr(row, "url", "")).strip()
@@ -150,24 +171,37 @@ def build_playlist(
                 continue
 
             channel_id = str(getattr(row, "channel", "")).strip()
-            name = str(getattr(row, "name_feed", "")).strip() or channel_id
-            raw_area = str(getattr(row, "broadcast_area", ""))
-            group = raw_area.replace("c/", "").replace(";", ", ") if raw_area else "General"
+
+            # Name: try 'name' (feeds), then 'name_feed', then channel_id
+            name = (
+                str(getattr(row, "name", "")).strip()
+                or str(getattr(row, "name_feed", "")).strip()
+                or channel_id
+            )
+
+            # Group: custom GROUP_TITLE if set, else broadcast_area
+            if group_title:
+                group = group_title
+            else:
+                raw_area = str(getattr(row, "broadcast_area", ""))
+                group = raw_area.replace("c/", "").replace(";", ", ") if raw_area else "General"
+
             language = str(getattr(row, "languages", ""))
-            quality = str(getattr(row, "format", ""))
+            quality = str(getattr(row, "quality", "")) or str(getattr(row, "format", ""))
+            logo = str(getattr(row, "logo", "")).strip() or str(getattr(row, "logo_feed", "")).strip()
             user_agent = str(getattr(row, "user_agent", "")).strip()
             referrer = str(getattr(row, "referrer", "")).strip()
 
-            # Build EXTINF line
-            extinf = (
-                f'#EXTINF:-1 tvg-id="{channel_id}" '
-                f'tvg-name="{name}" '
-                f'group-title="{group}" '
+            # Build EXTINF line (with logo if available)
+            extinf = f'#EXTINF:-1 tvg-id="{channel_id}" tvg-name="{name}"'
+            if logo:
+                extinf += f' tvg-logo="{logo}"'
+            extinf += (
+                f' group-title="{group}" '
                 f'tvg-language="{language}" '
-                f'tvg-quality="{quality}",{channel_id}\n'
+                f'tvg-quality="{quality}",{name}\n'
             )
 
-            # Assemble entry block
             entry = extinf
             if user_agent:
                 entry += f"#EXTVLCOPT:http-user-agent={user_agent}\n"
@@ -175,35 +209,28 @@ def build_playlist(
                 entry += f"#EXTVLCOPT:http-referrer={referrer}\n"
             entry += f"{url}\n\n"
 
-            # Always write to main playlist
-            f_all.write(entry)
+            f.write(entry)
 
-            # Quality categorization
-            height = getattr(row, "height", 0)
-            width = getattr(row, "width", 0)
-            if is_stream_hd(height, width, quality, url):
-                f_hd.write(entry)
-                hd_count += 1
-            else:
-                f_sd.write(entry)
-                sd_count += 1
-
-    logging.info(f"✅ Success! Generated:")
-    logging.info(f"   - All ({len(merged)} streams): {path_all.name}")
-    logging.info(f"   - HD  ({hd_count} streams): {path_hd.name}")
-    logging.info(f"   - SD  ({sd_count} streams): {path_sd.name}")
+    logging.info(f"✅ Success! Generated: {path.name} ({len(merged)} streams)")
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Generate M3U playlists from iptv-org.")
+    parser = argparse.ArgumentParser(description="Generate a single M3U playlist from iptv-org.")
     parser.add_argument(
-        "-l", "--lang", default=DEFAULT_LANG, help=f"ISO 639-3 language code (default: {DEFAULT_LANG})"
+        "-l", "--lang", default=DEFAULT_LANG,
+        help=f"ISO 639-3 language code (default: {DEFAULT_LANG})"
     )
     parser.add_argument(
-        "-o", "--output", default=DEFAULT_OUTPUT, help=f"Base output file path (default: {DEFAULT_OUTPUT})"
+        "-o", "--output", default=DEFAULT_OUTPUT,
+        help=f"Output file path (default: {DEFAULT_OUTPUT})"
     )
     parser.add_argument(
-        "--include-offline", action="store_true", help="Include streams marked as offline"
+        "--include-offline", action="store_true",
+        help="Include streams marked as offline"
+    )
+    parser.add_argument(
+        "--by-language", action="store_true",
+        help="Filter by language instead of channel IDs (ignores CHANNEL_IDS)"
     )
     return parser.parse_args()
 
@@ -214,4 +241,5 @@ if __name__ == "__main__":
         lang=args.lang,
         output_file=args.output,
         include_offline=args.include_offline,
+        channel_ids=None if args.by_language else CHANNEL_IDS,
     )
