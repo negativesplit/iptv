@@ -1,0 +1,63 @@
+name: Generate EPG from channels.xml
+
+on:
+  workflow_dispatch: # Allows manual trigger from the Actions tab
+
+permissions:
+  contents: write # Required to commit epg.xml back to your repo
+
+jobs:
+  build-epg:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20 # The grabber may take a few minutes to scrape all channels
+
+    steps:
+      - name: Checkout your repository
+        uses: actions/checkout@v5
+
+      - name: Checkout iptv-org/epg tool
+        uses: actions/checkout@v5
+        with:
+          repository: iptv-org/epg
+          path: ./epg-tool
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install EPG dependencies
+        run: npm install
+        working-directory: ./epg-tool
+
+      - name: Copy custom channels.xml into the EPG tool
+        run: cp channels.xml ./epg-tool/custom-channels.xml
+
+      - name: Run the EPG grabber
+        run: |
+          npm run grab --- \
+            --channels=custom-channels.xml \
+            --output=../epg.xml \
+            --days=3 \
+            --maxConnections=5
+        working-directory: ./epg-tool
+
+      - name: Validate epg.xml
+        run: |
+          if [ ! -s epg.xml ]; then
+            echo "::error::epg.xml is missing or empty. The grabber may have failed to find guide data for your channels."
+            exit 1
+          fi
+          echo "Generated epg.xml ($(du -h epg.xml | cut -f1))"
+
+      - name: Commit and push epg.xml
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add epg.xml
+          if git diff --staged --quiet; then
+            echo "No changes to epg.xml — skipping commit."
+          else
+            git commit -m "chore: update epg.xml from channels.xml [skip ci]"
+            git push
+          fi
