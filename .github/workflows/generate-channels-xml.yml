@@ -15,16 +15,16 @@ jobs:
 
     steps:
       - name: Checkout your repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5   # ← upgraded from v4
 
       - name: Checkout iptv-filter tool
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5   # ← upgraded from v4
         with:
           repository: raw-wheat-code/iptv-filter
           path: ./iptv-filter
 
       - name: Checkout iptv-org/epg repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5   # ← upgraded from v4
         with:
           repository: iptv-org/epg
           path: ./iptv-filter/iptv-org-epg
