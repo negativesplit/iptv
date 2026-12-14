@@ -22,9 +22,9 @@ jobs:
           path: ./epg-tool
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5   # ← upgraded from v4
         with:
-          node-version: '20'
+          node-version: '24'         # ← upgraded from '20'
 
       - name: Install EPG dependencies
         run: npm install
