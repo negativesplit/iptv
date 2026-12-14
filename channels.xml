@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<channels>
+  <channel site="" lang="en" xmltv_id="AlJazeera.qa@English" site_id="">Al Jazeera English</channel>
+  <channel site="" lang="en" xmltv_id="AsianFoodNetwork.sg@Vietnam" site_id="">Asian Food Network Vietnam</channel>
+  <channel site="" lang="en" xmltv_id="BBCEarth.uk@US" site_id="">BBC Earth US</channel>
+  <channel site="" lang="en" xmltv_id="BBCFood.us@SD" site_id="">BBC Food</channel>
+  <channel site="" lang="en" xmltv_id="BBCNews.uk@Africa" site_id="">BBC News</channel>
+  <channel site="" lang="en" xmltv_id="CGTN.cn@SD" site_id="">CGTN</channel>
+  <channel site="" lang="en" xmltv_id="CGTNDocumentary.cn@SD" site_id="">CGTN Documentary</channel>
+  <channel site="" lang="en" xmltv_id="CNA.sg@SD" site_id="">CNA (Singapore)</channel>
+  <channel site="" lang="en" xmltv_id="CNAInternational.sg@SD" site_id="">CNA International</channel>
+  <channel site="" lang="en" xmltv_id="CNN.us@SD" site_id="">CNN</channel>
+  <channel site="" lang="en" xmltv_id="CNNInternational.us@Europe" site_id="">CNN International</channel>
+  <channel site="" lang="en" xmltv_id="CNNInternational.us@NorthAmerica" site_id="">CNN International North America</channel>
+  <channel site="" lang="en" xmltv_id="CNNNews18.in@SD" site_id="">CNN News 18</channel>
+  <channel site="" lang="en" xmltv_id="CNNOriginals.us@SD" site_id="">CNN Originals</channel>
+  <channel site="" lang="en" xmltv_id="DW.de@English" site_id="">DW English</channel>
+  <channel site="" lang="en" xmltv_id="EntertainmentTonight.us@SD" site_id="">Entertainment Tonight</channel>
+  <channel site="" lang="en" xmltv_id="TastemadeTravel.us@SD" site_id="">Tastemade Travel</channel>
+  <channel site="" lang="en" xmltv_id="TheJamieOliverChannel.us@SD" site_id="">The Jamie Oliver Channel</channel>
+  <channel site="" lang="en" xmltv_id="TheGrahamNortonShow.uk@SD" site_id="">The Graham Norton Show</channel>
+</channels>
