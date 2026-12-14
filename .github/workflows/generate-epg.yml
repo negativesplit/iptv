@@ -1,15 +1,15 @@
-name: Generate EPG from channels.xml
+name: Generate EPG from playlist
 
 on:
   workflow_dispatch: # Allows manual trigger from the Actions tab
 
 permissions:
-  contents: write # Required to commit epg.xml back to your repo
+  contents: write # Required to commit epg.xml and channels.xml back to your repo
 
 jobs:
   build-epg:
     runs-on: ubuntu-latest
-    timeout-minutes: 20 # The grabber may take a few minutes to scrape all channels
+    timeout-minutes: 20
 
     steps:
       - name: Checkout your repository
@@ -21,17 +21,83 @@ jobs:
           repository: iptv-org/epg
           path: ./epg-tool
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v5   # ← upgraded from v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
         with:
-          node-version: '24'         # ← upgraded from '20'
+          python-version: '3.11'
+
+      - name: Generate channels.xml with correct site and site_id
+        run: |
+          python << 'PY'
+          import json
+          import re
+          import urllib.request
+          from xml.sax.saxutils import escape
+
+          # 1. Download the official guide mapping
+          GUIDES_URL = "https://iptv-org.github.io/api/guides.json"
+          print(f"Fetching guide mapping from {GUIDES_URL} ...")
+          with urllib.request.urlopen(GUIDES_URL, timeout=30) as resp:
+              guides = json.loads(resp.read().decode("utf-8"))
+
+          # Build a lookup: channel-id -> (site, site_id)
+          lookup = {}
+          for entry in guides:
+              ch = entry.get("channel")
+              site = entry.get("site")
+              site_id = entry.get("site_id")
+              if ch and site and site_id:
+                  lookup[ch] = (site, site_id)
+
+          print(f"Loaded {len(lookup)} channel-to-site mappings.")
+
+          # 2. Parse playlist.m3u for tvg-id values
+          channels = []
+          with open("playlist.m3u", "r", encoding="utf-8") as f:
+              for line in f:
+                  if line.startswith("#EXTINF"):
+                      m = re.search(r'tvg-id="([^"]+)"', line)
+                      if m and m.group(1):
+                          channels.append(m.group(1).strip())
+
+          print(f"Found {len(channels)} channel IDs in playlist.m3u.")
+
+          # 3. Write channels.xml with correct attributes
+          with open("channels.xml", "w", encoding="utf-8") as f:
+              f.write('<?xml version="1.0" encoding="UTF-8"?>\n')
+              f.write("<channels>\n")
+              matched = 0
+              for ch_id in channels:
+                  if ch_id in lookup:
+                      site, site_id = lookup[ch_id]
+                      f.write(
+                          f'  <channel site="{escape(site)}" '
+                          f'lang="en" '
+                          f'xmltv_id="{escape(ch_id)}" '
+                          f'site_id="{escape(site_id)}">'
+                          f'{escape(ch_id)}</channel>\n'
+                      )
+                      matched += 1
+                  else:
+                      print(f"  ⚠ No guide mapping found for: {ch_id}")
+              f.write("</channels>\n")
+
+          print(f"✅ channels.xml written with {matched} mapped channels.")
+          if matched == 0:
+              raise SystemExit("No channels were mapped — epg.xml would be empty.")
+          PY
+
+      - name: Copy channels.xml into the EPG tool
+        run: cp channels.xml ./epg-tool/custom-channels.xml
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: '24'
 
       - name: Install EPG dependencies
         run: npm install
         working-directory: ./epg-tool
-
-      - name: Copy custom channels.xml into the EPG tool
-        run: cp channels.xml ./epg-tool/custom-channels.xml
 
       - name: Run the EPG grabber
         run: |
@@ -45,19 +111,21 @@ jobs:
       - name: Validate epg.xml
         run: |
           if [ ! -s epg.xml ]; then
-            echo "::error::epg.xml is missing or empty. The grabber may have failed to find guide data for your channels."
+            echo "::error::epg.xml is missing or empty. Check the grabber log above for site-level errors."
             exit 1
           fi
-          echo "Generated epg.xml ($(du -h epg.xml | cut -f1))"
+          SIZE=$(du -h epg.xml | cut -f1)
+          CHANNELS=$(grep -c '<channel ' epg.xml || true)
+          echo "Generated epg.xml (${SIZE}, ${CHANNELS} channel entries)."
 
-      - name: Commit and push epg.xml
+      - name: Commit and push generated files
         run: |
           git config user.name  "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add epg.xml
+          git add channels.xml epg.xml
           if git diff --staged --quiet; then
-            echo "No changes to epg.xml — skipping commit."
+            echo "No changes — skipping commit."
           else
-            git commit -m "chore: update epg.xml from channels.xml [skip ci]"
+            git commit -m "chore: update channels.xml and epg.xml [skip ci]"
             git push
           fi
