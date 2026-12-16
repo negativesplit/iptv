@@ -45,6 +45,7 @@ jobs:
       - name: Generate playlist
         run: |
           python iptv_builder.py --output playlist.m3u
+          grep -c '^#EXTINF' playlist.m3u
 
       - name: Validate playlist was generated
         run: |
