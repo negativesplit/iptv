@@ -5,9 +5,6 @@ https://live-hls-apps-aje-fa.getaj.net/AJE/index.m3u8
 #EXTINF:-1 tvg-id="AsianFoodNetwork.sg@Vietnam" tvg-name="Asian Food Network" tvg-logo="https://i.imgur.com/pux6WN8.png" group-title="Personal" tvg-language="eng;vie" tvg-quality="1080p",Asian Food Network
 https://freem3u.xyz/api/live/play.m3u8?vid=215
 
-#EXTINF:-1 tvg-id="BBCEarth.uk@US" tvg-name="BBC Earth" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/7/7e/BBC_Earth_2023.svg" group-title="Personal" tvg-language="eng" tvg-quality="1080p",BBC Earth
-https://amg00793-amg00793c6-firetv-us-4067.playouts.now.amagi.tv/playlist.m3u8
-
 #EXTINF:-1 tvg-id="CookingChannel.us@SD" tvg-name="Cooking Channel" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/3/39/Cooking_Channel.svg/960px-Cooking_Channel.svg.png" group-title="Personal" tvg-language="eng" tvg-quality="720p",Cooking Channel
 http://23.237.104.106:8080/USA_COOKING/index.m3u8
 
@@ -61,9 +58,6 @@ https://a-cdn.klowdtv.com/live2/mydestinationtv_720p/playlist.m3u8
 
 #EXTINF:-1 tvg-id="HGTV.nz@SD" tvg-name="HGTV" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/c/c5/HGTV_US_Logo_2015.svg/960px-HGTV_US_Logo_2015.svg.png" group-title="Personal" tvg-language="eng" tvg-quality="1080p",HGTV
 https://mediapackage-sky-hgtv-source.fullscreen.nz/index.m3u8
-
-#EXTINF:-1 tvg-id="TheDesignNetwork.us@SD" tvg-name="The Design Network" tvg-logo="https://i.imgur.com/J5YJ3r3.png" group-title="Personal" tvg-language="eng" tvg-quality="1080p",The Design Network
-https://amg00441-amg00441c1-samsung-au-6606.playouts.now.amagi.tv/playlist.m3u8
 
 #EXTINF:-1 tvg-id="FoodFood.in@SD" tvg-name="Food Food" tvg-logo="https://i.imgur.com/J930pA1.png" group-title="Personal" tvg-language="hin" tvg-quality="1080p",Food Food
 https://d2lk5u59tns74c.cloudfront.net/out/v1/ffc601b3dc8d41c5b09115702538d75a/index.m3u8
