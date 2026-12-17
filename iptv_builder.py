@@ -35,7 +35,6 @@ from pathlib import Path
 CHANNEL_IDS: list[str] = [
     "AlJazeera.qa@English",
     "AsianFoodNetwork.sg@Vietnam",
-    "BBCEarth.uk@US",
     "CookingChannel.us@SD",
     "BBCNews.uk@Africa",
     "CGTN.cn@SD",
@@ -54,7 +53,6 @@ CHANNEL_IDS: list[str] = [
     "INTRAVEL.nl@Philippines",
     "MyDestinationTV.us@SD",
     "HGTV.nz@SD",
-    "TheDesignNetwork.us@SD",
     "FoodFood.in@SD",
     "Tastemade.us@US",
 ]
