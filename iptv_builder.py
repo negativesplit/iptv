@@ -55,6 +55,9 @@ CHANNEL_IDS: list[str] = [
     "HGTV.nz@SD",
     "FoodFood.in@SD",
     "Tastemade.us@US",
+    "AmericasTestKitchen.us@SD",
+    "GordonRamsaysHellsKitchen.us@SD",
+    "CookingPanda.us@SD",
 ]
 
 # Group shown in your media client. Set to None to use each feed's broadcast area.
